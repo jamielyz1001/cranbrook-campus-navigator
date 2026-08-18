@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#153a31" />
+  <title>Cranbrook Campus Navigator — Precise Path Network</title>
+  <meta name="description" content="Cranbrook campus navigator using a campus pedestrian graph first, with Google Walking as a fallback. No straight-line wall crossing." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Libre+Caslon+Display&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <header class="brand-block">
+        <div class="crest" aria-hidden="true">C</div>
+        <div>
+          <div class="eyebrow">Bloomfield Hills, Michigan</div>
+          <h1>Cranbrook<br>Campus Navigator</h1>
+        </div>
+      </header>
+
+      <nav class="mode-tabs" aria-label="Navigator mode">
+        <button class="mode-tab active" data-panel="explore">Explore</button>
+        <button class="mode-tab" data-panel="route">Route</button>
+        <button class="mode-tab" data-panel="tours">Tours</button>
+      </nav>
+
+      <section class="panel active" id="panel-explore">
+        <div class="section-heading">
+          <div><div class="eyebrow">Visual campus</div><h2>Choose a place</h2></div>
+          <button class="icon-btn" id="fitCampusBtn" title="Fit campus">⌖</button>
+        </div>
+        <div class="search-wrap"><span>⌕</span><input id="placeSearch" type="search" placeholder="Search buildings, arts, athletics…" /></div>
+        <div class="chip-row" id="categoryChips"></div>
+        <div class="place-list" id="placeList"></div>
+      </section>
+
+      <section class="panel" id="panel-route">
+        <div class="section-heading">
+          <div><div class="eyebrow">Campus path engine</div><h2>Walking route</h2></div>
+          <span class="safe-badge">No wall crossing</span>
+        </div>
+
+        <div class="route-form">
+          <label>Start</label>
+          <select id="originSelect"></select>
+          <div class="swap-line"><button id="swapBtn" class="swap-btn" title="Swap start and destination">⇅</button></div>
+          <label>Destination</label>
+          <select id="destinationSelect"></select>
+          <button class="primary-btn" id="routeBtn">Find campus path <span>→</span></button>
+        </div>
+
+        <div class="route-stats">
+          <div><span>Distance</span><strong id="routeDistance">—</strong></div>
+          <div><span>Time</span><strong id="routeDuration">—</strong></div>
+        </div>
+
+        <div id="routeSource" class="route-source" hidden>Campus path network</div>
+        <div class="route-notice" id="routeNotice">
+          The navigator prefers Cranbrook's mapped campus footpaths and service roads. Google Walking is used only if the campus graph cannot connect the two destinations.
+        </div>
+        <div id="accessNote" class="access-note" hidden></div>
+
+        <div class="engine-card">
+          <div class="engine-row">
+            <div>
+              <div class="engine-title"><span class="engine-dot" id="engineDot"></span>Internal path network</div>
+              <div class="engine-meta" id="engineMeta">Loads after Google Maps starts.</div>
+            </div>
+          </div>
+          <div class="debug-grid">
+            <div class="debug-stat"><b id="networkWays">—</b><span>walkable ways</span></div>
+            <div class="debug-stat"><b id="networkNodes">—</b><span>graph nodes</span></div>
+          </div>
+          <div class="snap-note" id="snapNote">Routes start/end at the nearest mapped campus path rather than drawing a line to a building centroid.</div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-tours">
+        <div class="section-heading"><div><div class="eyebrow">Self-guided</div><h2>Campus tours</h2></div></div>
+        <div class="tour-list" id="tourList"></div>
+      </section>
+
+      <footer class="side-footer">
+        <div class="address-line">39221 Woodward Ave<br>Bloomfield Hills, MI 48304</div>
+        <div class="tiny">Prototype navigator · campus path data © OpenStreetMap contributors · not an official Cranbrook product</div>
+      </footer>
+    </aside>
+
+    <main class="map-stage">
+      <div id="map"></div>
+      <div class="map-fallback" id="mapFallback">
+        <div class="fallback-orbit"></div>
+        <div class="fallback-copy">
+          <span class="eyebrow light">Campus map</span>
+          <h2>Connect Google Maps<br>to start exploring.</h2>
+          <button id="openSetupBtn" class="cream-btn">Add Google Maps key</button>
+        </div>
+      </div>
+
+      <div class="map-toolbar">
+        <button id="mapTypeBtn" class="map-tool">Satellite</button>
+        <button id="networkBtn" class="map-tool">Path network</button>
+        <button id="clearRouteBtn" class="map-tool">Clear route</button>
+        <button id="setupBtn" class="map-tool">Setup</button>
+      </div>
+
+      <div class="status-pill" id="statusPill"><span class="dot"></span><span id="statusText">Waiting for map setup</span></div>
+
+      <div class="network-legend" id="networkLegend">
+        <div><span class="legend-line"></span>walkable campus network</div>
+        <div style="margin-top:4px">Route uses only connected graph edges.</div>
+      </div>
+
+      <article class="place-sheet" id="placeSheet" aria-live="polite">
+        <button class="sheet-close" id="sheetClose">×</button>
+        <div class="sheet-kicker" id="sheetCategory">Campus</div>
+        <h3 id="sheetName">Cranbrook Schools</h3>
+        <p id="sheetDescription">Select a destination to see details and start a route.</p>
+        <div class="sheet-actions">
+          <button id="toHereBtn" class="primary-btn compact">Route here</button>
+          <button id="streetViewBtn" class="secondary-btn compact">Street View</button>
+        </div>
+      </article>
+    </main>
+  </div>
+
+  <dialog id="setupDialog" class="setup-dialog">
+    <form method="dialog" class="setup-card" id="setupForm">
+      <button class="dialog-x" id="dialogCloseBtn" type="button" aria-label="Close">×</button>
+      <div class="eyebrow">One-time setup</div>
+      <h2>Connect Google Maps</h2>
+      <p>Paste a browser-restricted Google Maps API key. It is saved only in this browser's local storage.</p>
+      <label for="apiKeyInput">Google Maps API key</label>
+      <input id="apiKeyInput" autocomplete="off" placeholder="AIza…" />
+      <div class="setup-actions">
+        <button class="primary-btn" value="save">Save & reload</button>
+        <button class="secondary-btn" id="forgetKeyBtn" type="button">Forget key</button>
+      </div>
+      <div class="setup-help">
+        Enable <b>Maps JavaScript API</b>, <b>Places API (New)</b>, and <b>Routes API</b>. For GitHub Pages, add your <code>https://USERNAME.github.io/*</code> URL to Website restrictions.
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="campus-data.js"></script>
+  <script src="network-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
